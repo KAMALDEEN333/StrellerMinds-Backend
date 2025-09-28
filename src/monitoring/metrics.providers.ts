@@ -5,12 +5,12 @@ export const MetricsProviders = [
   makeCounterProvider({
     name: 'http_requests_total',
     help: 'Total number of HTTP requests',
-    labelNames: ['method', 'route', 'statusCode'],
+    labelNames: ['method', 'route', 'status_code'],
   }),
   makeHistogramProvider({
     name: 'http_request_duration_ms',
     help: 'Duration of HTTP requests in ms',
-    labelNames: ['method', 'route', 'statusCode'],
+    labelNames: ['method', 'route', 'status_code'],
     buckets: [50, 100, 200, 300, 400, 500, 1000],
   }),
   makeGaugeProvider({
@@ -30,5 +30,26 @@ export const MetricsProviders = [
   makeGaugeProvider({
     name: 'error_rate',
     help: 'Application error rate',
+  }),
+  // Business metrics
+  makeCounterProvider({
+    name: 'enrollments_total',
+    help: 'Total number of course enrollments',
+    labelNames: ['course_id', 'user_id'],
+  }),
+  makeCounterProvider({
+    name: 'completions_total',
+    help: 'Total number of course completions',
+    labelNames: ['course_id', 'user_id'],
+  }),
+  makeGaugeProvider({
+    name: 'active_users',
+    help: 'Number of active users',
+    labelNames: ['user_id'],
+  }),
+  makeCounterProvider({
+    name: 'revenue_total',
+    help: 'Total revenue generated',
+    labelNames: ['currency'],
   }),
 ];

@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, Global } from '@nestjs/common';
 import { TerminusModule } from '@nestjs/terminus';
 import { HttpModule } from '@nestjs/axios';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -18,7 +18,17 @@ import { PerformanceInterceptor } from './performance.interceptor';
 import { BaselineService } from './baseline.service';
 import { Registry } from 'prom-client';
 import { PrometheusModule } from '@willsoto/nestjs-prometheus';
+import { TracingModule } from './tracing.module';
+import { TracingService } from './tracing.service';
+import { TracingInterceptor } from './tracing.interceptor';
+import { BusinessMetricsService } from './business-metrics.service';
+import { LogAggregationService } from './log-aggregation.service';
+import { LogController } from './log.controller';
+import { KpiTrackingService } from './kpi-tracking.service';
+import { KpiController } from './kpi.controller';
+import { BusinessMetricsInterceptor } from './business-metrics.interceptor';
 
+@Global()
 @Module({
   imports: [
     TerminusModule,
@@ -32,16 +42,16 @@ import { PrometheusModule } from '@willsoto/nestjs-prometheus';
       },
     }),
     ScheduleModule.forRoot(),
+    TracingModule,
   ],
-  controllers: [HealthController, MetricsController, PerformanceController],
+  controllers: [HealthController, MetricsController, PerformanceController, LogController, KpiController],
   providers: [
     HealthService,
     MetricsService,
     {
       provide: 'PROM_REGISTRY',
       useFactory: () => {
-        const client = require('prom-client');
-        return client.register as Registry;
+        return require('prom-client').register;
       },
     },
     AlertingService,
@@ -52,6 +62,12 @@ import { PrometheusModule } from '@willsoto/nestjs-prometheus';
     PerformanceMonitoringService,
     PerformanceInterceptor,
     BaselineService,
+    TracingService,
+    TracingInterceptor,
+    BusinessMetricsService,
+    BusinessMetricsInterceptor,
+    LogAggregationService,
+    KpiTrackingService,
     ...MetricsProviders,
   ],
   exports: [
@@ -62,6 +78,12 @@ import { PrometheusModule } from '@willsoto/nestjs-prometheus';
     PerformanceMonitoringService,
     PerformanceInterceptor,
     BaselineService,
+    TracingService,
+    TracingInterceptor,
+    BusinessMetricsService,
+    BusinessMetricsInterceptor,
+    LogAggregationService,
+    KpiTrackingService,
   ],
 })
 export class MonitoringModule {}

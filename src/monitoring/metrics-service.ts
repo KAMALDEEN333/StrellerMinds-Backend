@@ -3,6 +3,7 @@ import { InjectConnection } from '@nestjs/typeorm';
 import { InjectMetric } from '@willsoto/nestjs-prometheus';
 import { Connection } from 'typeorm';
 import { Counter, Histogram, Gauge, Summary } from 'prom-client';
+
 @Injectable()
 export class MetricsService {
   private readonly logger = new Logger(MetricsService.name);
@@ -22,6 +23,15 @@ export class MetricsService {
     private readonly businessOperationsCounter: Counter<string>,
     @InjectMetric('error_rate')
     private readonly errorRateGauge: Gauge<string>,
+    // Add business metrics
+    @InjectMetric('enrollments_total')
+    private readonly enrollmentsCounter: Counter<string>,
+    @InjectMetric('completions_total')
+    private readonly completionsCounter: Counter<string>,
+    @InjectMetric('active_users')
+    private readonly activeUsersGauge: Gauge<string>,
+    @InjectMetric('revenue_total')
+    private readonly revenueCounter: Counter<string>,
   ) {}
 
   // HTTP Metrics
@@ -78,6 +88,36 @@ export class MetricsService {
       operation,
       success: success.toString(),
     });
+  }
+
+  // Track enrollments
+  trackEnrollment(courseId: string, userId: string): void {
+    this.enrollmentsCounter.inc({
+      course_id: courseId,
+      user_id: userId,
+    });
+  }
+
+  // Track completions
+  trackCompletion(courseId: string, userId: string): void {
+    this.completionsCounter.inc({
+      course_id: courseId,
+      user_id: userId,
+    });
+  }
+
+  // Track active users
+  trackActiveUser(userId: string): void {
+    this.activeUsersGauge.inc({
+      user_id: userId,
+    });
+  }
+
+  // Track revenue
+  trackRevenue(amount: number, currency: string): void {
+    this.revenueCounter.inc({
+      currency: currency,
+    }, amount);
   }
 
   // Error Metrics
@@ -141,16 +181,23 @@ export class MetricsService {
         'SELECT COUNT(*) as count FROM users',
       );
       
-      const orderCount = await this.connection.query(
-        'SELECT COUNT(*) as count FROM orders WHERE created_at >= NOW() - INTERVAL \'24 hours\'',
+      const courseCount = await this.connection.query(
+        'SELECT COUNT(*) as count FROM courses',
+      );
+      
+      const enrollmentCount = await this.connection.query(
+        'SELECT COUNT(*) as count FROM enrollments',
       );
 
       return {
         users: {
           total: parseInt(userCount[0]?.count || '0'),
         },
-        orders: {
-          last24Hours: parseInt(orderCount[0]?.count || '0'),
+        courses: {
+          total: parseInt(courseCount[0]?.count || '0'),
+        },
+        enrollments: {
+          total: parseInt(enrollmentCount[0]?.count || '0'),
         },
         // Add more business-specific metrics here
       };
@@ -183,6 +230,9 @@ export class MetricsService {
     this.httpRequestsCounter.reset();
     this.httpRequestDuration.reset();
     this.businessOperationsCounter.reset();
+    this.enrollmentsCounter.reset();
+    this.completionsCounter.reset();
+    this.revenueCounter.reset();
     this.logger.log('Metrics have been reset');
   }
 }

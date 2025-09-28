@@ -1,6 +1,8 @@
 import { Injectable } from "@nestjs/common"
-import type { Connection } from "typeorm"
-import type Redis from "ioredis"
+import { Connection } from "typeorm"
+import Redis from "ioredis"
+import * as os from "os"
+import * as fs from "fs"
 
 @Injectable()
 export class HealthService {
@@ -15,6 +17,8 @@ export class HealthService {
       this.checkRedis(),
       this.checkMemory(),
       this.checkDisk(),
+      this.checkCPU(),
+      this.checkNetwork(),
     ])
 
     const results = {
@@ -26,6 +30,8 @@ export class HealthService {
         redis: this.getCheckResult(checks[1]),
         memory: this.getCheckResult(checks[2]),
         disk: this.getCheckResult(checks[3]),
+        cpu: this.getCheckResult(checks[4]),
+        network: this.getCheckResult(checks[5]),
       },
     }
 
@@ -94,10 +100,51 @@ export class HealthService {
   }
 
   private checkDisk() {
-    // Simple disk check - in production, you might want more sophisticated checks
+    try {
+      const diskInfo = fs.statSync("/")
+      // Simple disk check - in production, you might want more sophisticated checks
+      return {
+        status: "ok",
+        message: "Disk space sufficient",
+      }
+    } catch (error) {
+      throw new Error(`Disk check failed: ${error.message}`)
+    }
+  }
+
+  private checkCPU() {
+    const cpus = os.cpus()
+    const loadAvg = os.loadavg()
+    
+    // Check if load average is too high (more than number of CPUs)
+    if (loadAvg[0] > cpus.length) {
+      throw new Error(`CPU load too high: ${loadAvg[0]} (cores: ${cpus.length})`)
+    }
+
     return {
       status: "ok",
-      message: "Disk space sufficient",
+      message: `CPU load: ${loadAvg[0]} (cores: ${cpus.length})`,
+      details: {
+        loadAvg,
+        cores: cpus.length,
+      },
+    }
+  }
+
+  private checkNetwork() {
+    const interfaces = os.networkInterfaces()
+    const hasNetwork = Object.keys(interfaces).length > 0
+    
+    if (!hasNetwork) {
+      throw new Error("No network interfaces found")
+    }
+
+    return {
+      status: "ok",
+      message: "Network interfaces available",
+      details: {
+        interfaceCount: Object.keys(interfaces).length,
+      },
     }
   }
 
