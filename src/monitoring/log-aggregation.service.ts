@@ -1,133 +1,210 @@
-import { Injectable, Logger } from '@nestjs/common';
-import * as winston from 'winston';
-import { format, transports } from 'winston';
+import { Injectable } from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
 
 @Injectable()
 export class LogAggregationService {
-  private readonly logger = new Logger(LogAggregationService.name);
-  private readonly winstonLogger: winston.Logger;
-
-  constructor() {
-    // Create Winston logger for advanced logging
-    this.winstonLogger = winston.createLogger({
-      level: 'info',
-      format: format.combine(
-        format.timestamp(),
-        format.errors({ stack: true }),
-        format.json(),
-      ),
-      defaultMeta: { service: 'strellerminds-backend' },
-      transports: [
-        // Write all logs with level `info` and below to `combined.log`
-        new transports.File({ filename: 'logs/combined.log' }),
-        
-        // Write all logs with level `error` and below to `error.log`
-        new transports.File({ filename: 'logs/error.log', level: 'error' }),
-      ],
-    });
-
-    // If we're not in production, also log to the console
-    if (process.env.NODE_ENV !== 'production') {
-      this.winstonLogger.add(new transports.Console({
-        format: format.combine(
-          format.colorize(),
-          format.simple(),
-        ),
-      }));
-    }
-  }
-
-  /**
-   * Log an info message
-   */
-  logInfo(message: string, meta?: Record<string, any>): void {
-    this.winstonLogger.info(message, meta);
-  }
-
-  /**
-   * Log a warning message
-   */
-  logWarning(message: string, meta?: Record<string, any>): void {
-    this.winstonLogger.warn(message, meta);
-  }
-
-  /**
-   * Log an error message
-   */
-  logError(message: string, error?: Error, meta?: Record<string, any>): void {
-    const logObject: any = { ...meta };
-    
-    if (error) {
-      logObject.error = {
-        message: error.message,
-        stack: error.stack,
-      };
-    }
-    
-    this.winstonLogger.error(message, logObject);
-  }
-
-  /**
-   * Log a debug message
-   */
-  logDebug(message: string, meta?: Record<string, any>): void {
-    this.winstonLogger.debug(message, meta);
-  }
+  private readonly logDirectory = 'logs';
 
   /**
    * Analyze logs for patterns and anomalies
    */
   async analyzeLogs(timeWindow: number = 3600000): Promise<Record<string, any>> {
-    // In a real implementation, this would read from log files or a log aggregation system
-    // For now, we'll return mock data
-    return {
-      timestamp: new Date().toISOString(),
-      timeWindow: timeWindow / 1000, // Convert to seconds
-      summary: {
-        totalLogs: 1250,
-        errorCount: 12,
-        warningCount: 45,
-        infoCount: 1193,
-      },
-      topErrors: [
-        { message: 'Database connection timeout', count: 5 },
-        { message: 'Authentication failed', count: 4 },
-        { message: 'Invalid request payload', count: 3 },
-      ],
-      topWarnings: [
-        { message: 'Slow database query detected', count: 25 },
-        { message: 'High memory usage', count: 15 },
-        { message: 'Rate limit approaching', count: 5 },
-      ],
-      recommendations: [
-        'Investigate database connection timeouts',
-        'Optimize slow database queries',
-        'Monitor memory usage patterns',
-      ],
-    };
+    try {
+      // Read log files
+      const logFiles = await this.getLogFiles();
+      
+      // Parse logs within the time window
+      const logs = await this.parseLogs(logFiles, timeWindow);
+      
+      // Analyze patterns
+      const patterns = this.analyzeLogPatterns(logs);
+      
+      return {
+        timestamp: new Date().toISOString(),
+        timeWindow: timeWindow / 1000, // Convert to seconds
+        summary: {
+          totalLogs: logs.length,
+          errorCount: logs.filter(log => log.level === 'error').length,
+          warningCount: logs.filter(log => log.level === 'warn').length,
+          infoCount: logs.filter(log => log.level === 'info').length,
+        },
+        patterns,
+        recommendations: this.generateRecommendations(patterns),
+      };
+    } catch (error: any) {
+      return {
+        timestamp: new Date().toISOString(),
+        error: 'Failed to analyze logs',
+        message: error.message,
+      };
+    }
   }
 
   /**
    * Get recent error logs
    */
   async getRecentErrors(limit: number = 50): Promise<any[]> {
-    // In a real implementation, this would query the error log file or database
-    // For now, we'll return mock data
-    return [
-      {
+    try {
+      const logFiles = await this.getLogFiles();
+      const errors = [];
+      
+      // Look for error logs in files
+      for (const file of logFiles) {
+        if (file.includes('error')) {
+          const content = fs.readFileSync(file, 'utf8');
+          const lines = content.split('\n').filter((line: string) => line.trim() !== '');
+          
+          for (const line of lines) {
+            try {
+              const log = JSON.parse(line);
+              if (log.level === 'error') {
+                errors.push(log);
+                if (errors.length >= limit) break;
+              }
+            } catch (parseError) {
+              // Skip malformed log lines
+            }
+          }
+          
+          if (errors.length >= limit) break;
+        }
+      }
+      
+      // Sort by timestamp and limit
+      return errors
+        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+        .slice(0, limit);
+    } catch (error: any) {
+      return [{
         timestamp: new Date().toISOString(),
         level: 'error',
-        message: 'Database connection timeout',
-        service: 'database-service',
-        stack: 'Error: Connection timeout\n    at DatabaseService.connect (...)',
-      },
-      {
-        timestamp: new Date(Date.now() - 10000).toISOString(),
-        level: 'error',
-        message: 'Authentication failed',
-        service: 'auth-service',
-        stack: 'Error: Invalid credentials\n    at AuthService.authenticate (...)',
-      },
-    ];
+        message: 'Failed to retrieve error logs',
+        error: error.message,
+      }];
+    }
+  }
+
+  /**
+   * Get log files
+   */
+  private async getLogFiles(): Promise<string[]> {
+    try {
+      if (!fs.existsSync(this.logDirectory)) {
+        return [];
+      }
+      
+      const files = fs.readdirSync(this.logDirectory);
+      return files
+        .filter((file: string) => file.endsWith('.log'))
+        .map((file: string) => path.join(this.logDirectory, file));
+    } catch (error: any) {
+      return [];
+    }
+  }
+
+  /**
+   * Parse logs from files within a time window
+   */
+  private async parseLogs(files: string[], timeWindow: number): Promise<any[]> {
+    const cutoffTime = Date.now() - timeWindow;
+    const logs = [];
+    
+    for (const file of files) {
+      try {
+        const content = fs.readFileSync(file, 'utf8');
+        const lines = content.split('\n').filter((line: string) => line.trim() !== '');
+        
+        for (const line of lines) {
+          try {
+            const log = JSON.parse(line);
+            const logTime = new Date(log.timestamp).getTime();
+            
+            if (logTime >= cutoffTime) {
+              logs.push(log);
+            }
+          } catch (parseError) {
+            // Skip malformed log lines
+          }
+        }
+      } catch (error) {
+        // Skip files that can't be read
+      }
+    }
+    
+    return logs;
+  }
+
+  /**
+   * Analyze log patterns
+   */
+  private analyzeLogPatterns(logs: any[]): Record<string, any> {
+    const errorPatterns: Record<string, number> = {};
+    const warningPatterns: Record<string, number> = {};
+    const businessEvents: Record<string, number> = {};
+    
+    for (const log of logs) {
+      // Analyze errors
+      if (log.level === 'error') {
+        const message = log.message || 'Unknown error';
+        errorPatterns[message] = (errorPatterns[message] || 0) + 1;
+      }
+      
+      // Analyze warnings
+      if (log.level === 'warn') {
+        const message = log.message || 'Unknown warning';
+        warningPatterns[message] = (warningPatterns[message] || 0) + 1;
+      }
+      
+      // Analyze business events
+      if (log.type === 'business_event') {
+        const event = log.message || 'Unknown event';
+        businessEvents[event] = (businessEvents[event] || 0) + 1;
+      }
+    }
+    
+    return {
+      topErrors: Object.entries(errorPatterns)
+        .sort(([,a], [,b]) => b - a)
+        .slice(0, 10)
+        .map(([message, count]) => ({ message, count })),
+      topWarnings: Object.entries(warningPatterns)
+        .sort(([,a], [,b]) => b - a)
+        .slice(0, 10)
+        .map(([message, count]) => ({ message, count })),
+      businessEvents: Object.entries(businessEvents)
+        .sort(([,a], [,b]) => b - a)
+        .slice(0, 10)
+        .map(([event, count]) => ({ event, count })),
+    };
+  }
+
+  /**
+   * Generate recommendations based on log patterns
+   */
+  private generateRecommendations(patterns: Record<string, any>): string[] {
+    const recommendations = [];
+    
+    // Check for frequent errors
+    if (patterns.topErrors && patterns.topErrors.length > 0) {
+      const frequentErrors = patterns.topErrors.filter((item: any) => item.count > 5);
+      if (frequentErrors.length > 0) {
+        recommendations.push('Investigate frequent error patterns in the application');
+      }
+    }
+    
+    // Check for frequent warnings
+    if (patterns.topWarnings && patterns.topWarnings.length > 0) {
+      const frequentWarnings = patterns.topWarnings.filter((item: any) => item.count > 10);
+      if (frequentWarnings.length > 0) {
+        recommendations.push('Review frequent warning messages to identify potential issues');
+      }
+    }
+    
+    // Add general recommendations
+    recommendations.push('Monitor error rates and set up alerts for anomalies');
+    recommendations.push('Regularly review business event logs for insights');
+    
+    return recommendations;
   }
 }

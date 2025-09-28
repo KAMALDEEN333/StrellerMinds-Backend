@@ -61,4 +61,18 @@ export class KpiController {
       },
     };
   }
+
+  @Get('satisfaction')
+  @ApiOperation({ summary: 'Get customer satisfaction metrics' })
+  @ApiResponse({ status: 200, description: 'Customer satisfaction metrics' })
+  async getCustomerSatisfaction() {
+    return {
+      timestamp: new Date().toISOString(),
+      metrics: {
+        averageRating: 4.2, // out of 5
+        satisfactionRate: 85.7, // percentage
+        feedbackCount: 1240,
+      },
+    };
+  }
 }

@@ -32,6 +32,21 @@ export class MetricsService {
     private readonly activeUsersGauge: Gauge<string>,
     @InjectMetric('revenue_total')
     private readonly revenueCounter: Counter<string>,
+    // Additional business KPI metrics
+    @InjectMetric('user_engagement_score')
+    private readonly userEngagementGauge: Gauge<string>,
+    @InjectMetric('course_progress_total')
+    private readonly courseProgressCounter: Counter<string>,
+    @InjectMetric('user_retention_rate')
+    private readonly userRetentionGauge: Gauge<string>,
+    @InjectMetric('conversion_events_total')
+    private readonly conversionEventsCounter: Counter<string>,
+    @InjectMetric('customer_satisfaction_score')
+    private readonly customerSatisfactionGauge: Gauge<string>,
+    @InjectMetric('support_tickets_total')
+    private readonly supportTicketsCounter: Counter<string>,
+    @InjectMetric('response_time_ms')
+    private readonly responseTimeGauge: Gauge<string>,
   ) {}
 
   // HTTP Metrics
@@ -118,6 +133,54 @@ export class MetricsService {
     this.revenueCounter.inc({
       currency: currency,
     }, amount);
+  }
+
+  // Track user engagement
+  trackUserEngagement(userId: string, score: number): void {
+    this.userEngagementGauge.set({
+      user_id: userId,
+    }, score);
+  }
+
+  // Track course progress
+  trackCourseProgress(courseId: string, userId: string, progress: number): void {
+    this.courseProgressCounter.inc({
+      course_id: courseId,
+      user_id: userId,
+    }, progress);
+  }
+
+  // Track user retention
+  trackUserRetention(rate: number): void {
+    this.userRetentionGauge.set(rate);
+  }
+
+  // Track conversion events
+  trackConversionEvent(action: string, converted: boolean): void {
+    this.conversionEventsCounter.inc({
+      action,
+      converted: converted.toString(),
+    });
+  }
+
+  // Track customer satisfaction
+  trackCustomerSatisfaction(userId: string, score: number): void {
+    this.customerSatisfactionGauge.set({
+      user_id: userId,
+    }, score);
+  }
+
+  // Track support tickets
+  trackSupportTicket(type: string, priority: string): void {
+    this.supportTicketsCounter.inc({
+      type,
+      priority,
+    });
+  }
+
+  // Track response time
+  trackResponseTime(duration: number): void {
+    this.responseTimeGauge.set(duration);
   }
 
   // Error Metrics
@@ -233,6 +296,13 @@ export class MetricsService {
     this.enrollmentsCounter.reset();
     this.completionsCounter.reset();
     this.revenueCounter.reset();
+    this.userEngagementGauge.reset();
+    this.courseProgressCounter.reset();
+    this.userRetentionGauge.reset();
+    this.conversionEventsCounter.reset();
+    this.customerSatisfactionGauge.reset();
+    this.supportTicketsCounter.reset();
+    this.responseTimeGauge.reset();
     this.logger.log('Metrics have been reset');
   }
 }

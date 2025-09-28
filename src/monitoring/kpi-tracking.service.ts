@@ -8,9 +8,9 @@ export class KpiTrackingService {
   /**
    * Track user engagement metrics
    */
-  trackUserEngagement(userId: string, action: string): void {
-    console.log(`User engagement tracked: User ${userId} performed ${action}`);
-    // In a real implementation, you would send this to your metrics backend
+  trackUserEngagement(userId: string, action: string, score: number): void {
+    console.log(`User engagement tracked: User ${userId} performed ${action} with score ${score}`);
+    this.metricsService.trackUserEngagement(userId, score);
   }
 
   /**
@@ -18,15 +18,15 @@ export class KpiTrackingService {
    */
   trackCourseProgress(courseId: string, userId: string, progress: number): void {
     console.log(`Course progress tracked: Course ${courseId}, User ${userId}, Progress ${progress}%`);
-    // In a real implementation, you would send this to your metrics backend
+    this.metricsService.trackCourseProgress(courseId, userId, progress);
   }
 
   /**
    * Track user retention
    */
-  trackUserRetention(userId: string, daysActive: number): void {
-    console.log(`User retention tracked: User ${userId} active for ${daysActive} days`);
-    // In a real implementation, you would send this to your metrics backend
+  trackUserRetention(userId: string, daysActive: number, retentionRate: number): void {
+    console.log(`User retention tracked: User ${userId} active for ${daysActive} days, Rate: ${retentionRate}%`);
+    this.metricsService.trackUserRetention(retentionRate);
   }
 
   /**
@@ -34,7 +34,7 @@ export class KpiTrackingService {
    */
   trackConversion(userId: string, action: string, converted: boolean): void {
     console.log(`Conversion tracked: User ${userId} ${action}, Converted: ${converted}`);
-    // In a real implementation, you would send this to your metrics backend
+    this.metricsService.trackConversionEvent(action, converted);
   }
 
   /**
@@ -42,7 +42,23 @@ export class KpiTrackingService {
    */
   trackCustomerSatisfaction(userId: string, rating: number, feedback?: string): void {
     console.log(`Customer satisfaction tracked: User ${userId} rated ${rating}/5`);
-    // In a real implementation, you would send this to your metrics backend
+    this.metricsService.trackCustomerSatisfaction(userId, rating);
+  }
+
+  /**
+   * Track support ticket
+   */
+  trackSupportTicket(type: string, priority: string): void {
+    console.log(`Support ticket tracked: Type ${type}, Priority ${priority}`);
+    this.metricsService.trackSupportTicket(type, priority);
+  }
+
+  /**
+   * Track response time
+   */
+  trackResponseTime(duration: number): void {
+    console.log(`Response time tracked: ${duration}ms`);
+    this.metricsService.trackResponseTime(duration);
   }
 
   /**

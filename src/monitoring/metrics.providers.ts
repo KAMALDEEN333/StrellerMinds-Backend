@@ -52,4 +52,38 @@ export const MetricsProviders = [
     help: 'Total revenue generated',
     labelNames: ['currency'],
   }),
+  // Additional business KPI metrics
+  makeGaugeProvider({
+    name: 'user_engagement_score',
+    help: 'User engagement score',
+    labelNames: ['user_id'],
+  }),
+  makeCounterProvider({
+    name: 'course_progress_total',
+    help: 'Total course progress tracked',
+    labelNames: ['course_id', 'user_id'],
+  }),
+  makeGaugeProvider({
+    name: 'user_retention_rate',
+    help: 'User retention rate',
+  }),
+  makeCounterProvider({
+    name: 'conversion_events_total',
+    help: 'Total conversion events',
+    labelNames: ['action', 'converted'],
+  }),
+  makeGaugeProvider({
+    name: 'customer_satisfaction_score',
+    help: 'Customer satisfaction score',
+    labelNames: ['user_id'],
+  }),
+  makeCounterProvider({
+    name: 'support_tickets_total',
+    help: 'Total support tickets created',
+    labelNames: ['type', 'priority'],
+  }),
+  makeGaugeProvider({
+    name: 'response_time_ms',
+    help: 'Average response time in milliseconds',
+  }),
 ];
