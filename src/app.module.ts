@@ -42,6 +42,7 @@ import { VersionController } from './modules/version/version.controller';
 import { apiVersionConfig } from './config/api-version.config';
 import { VersionHeaderMiddleware } from './common/middleware/version-header.middleware';
 import { PaymentModule } from './payment/payment.module';
+import { GossipModule } from './gossip/gossip.module';
 
 const ENV = process.env.NODE_ENV;;
 console.log('NODE_ENV:', process.env.NODE_ENV);
@@ -113,8 +114,8 @@ console.log('ENV:', ENV);
     // CoursesControllerV1,
     // CoursesControllerV2,
     VersionController,
-    CmsModule,
     PaymentModule,
+    GossipModule,
   ],
   controllers: [AppController],
   providers: [

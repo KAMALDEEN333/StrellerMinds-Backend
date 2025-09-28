@@ -1,3 +1,5 @@
+import { LogLevel } from './monitoring-config.interface';
+
 export interface ObservabilityMetrics {
   systemMetrics: SystemMetrics;
   applicationMetrics: ApplicationMetrics;
@@ -41,7 +43,7 @@ export interface TraceData {
   spanId: string;
   operationName: string;
   startTime: Date;
-  endTime: Date;
+  endTime?: Date;
   duration: number;
   tags: Record<string, any>;
   logs: LogEntry[];

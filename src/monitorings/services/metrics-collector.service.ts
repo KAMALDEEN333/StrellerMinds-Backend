@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { MetricData, ObservabilityMetrics, SystemMetrics, ApplicationMetrics } from '../interfaces/observability.interface';
+import { ObservabilityMetrics, SystemMetrics, ApplicationMetrics } from '../interfaces/observability.interface';
+import { MetricData } from '../interfaces/monitoring-config.interface';
 import { MonitoringConfig } from '../interfaces/monitoring-config.interface';
 import * as os from 'os';
 import * as process from 'process';
@@ -36,7 +37,7 @@ export class MetricsCollectorService {
       this.storeMetric('active_connections', applicationMetrics.activeConnections, { type: 'application' });
 
       this.logger.debug('System and application metrics collected successfully');
-    } catch (error) {
+    } catch (error: any) {
       this.logger.error('Failed to collect metrics', error.stack);
     }
   }
@@ -134,7 +135,7 @@ export class MetricsCollectorService {
     return recentMetrics.length > 0 ? recentMetrics[recentMetrics.length - 1].value / 60 : 0;
   }
 
-  private storeMetric(name: string, value: number, tags?: Record<string, string>): void {
+  public storeMetric(name: string, value: number, tags?: Record<string, string>): void {
     const metric: MetricData = {
       timestamp: new Date(),
       metricName: name,
